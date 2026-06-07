@@ -1,6 +1,3 @@
-// ignore_for_file: invalid_use_of_visible_for_testing_member
-
-import 'dart:async';
 import 'dart:math';
 
 import 'package:english_words/english_words.dart';
@@ -20,44 +17,48 @@ class MainScreenBloc extends Bloc<MainScreenEvent, MainScreenState> {
     on<_Start>(_start);
     on<_Stop>(_stop);
     on<_Restart>(_createNewGame);
+    on<_SpeechResult>(_onSpeechResult);
+    on<_SpeechStatusChanged>(_onSpeechStatusChanged);
   }
 
   late RiveAnimationController<dynamic> _controller;
   final SpeechToText _speechToText = SpeechToText();
   bool _speechEnabled = false;
   String _lastWords = '';
-  List<String> allNouns = <String>[];
-  List<int> checkIsValid = <int>[];
-  // ignore: unused_field
-  bool _isPlaying = false;
+  List<String> _currentNouns = <String>[];
+  List<int> _validatedIndices = <int>[];
 
   Future<void> _init(
     Initial event,
     Emitter<MainScreenState> emit,
   ) async {
     emit(const _Loading());
-    getNewText();
+    _refreshWordSet();
     _controller = OneShotAnimation(
       'walk',
       autoplay: false,
-      onStop: () => _isPlaying = false,
-      onStart: () => _isPlaying = true,
     );
-    _speechEnabled = await _speechToText.initialize();
-    emitListened();
+    _speechEnabled = await _speechToText.initialize(
+      onStatus: (_) {
+        add(MainScreenEvent.speechStatusChanged(
+          isListening: _speechToText.isListening,
+        ));
+      },
+    );
+    _emitListened(emit);
   }
 
   Future<void> _start(
     _Start event,
     Emitter<MainScreenState> emit,
   ) async {
+    _refreshWordSet(clearText: true);
     await _speechToText.listen(
-      onResult: _listen,
+      onResult: (result) => add(MainScreenEvent.speechResult(result)),
       listenFor: const Duration(seconds: 40),
     );
-    getNewText(clearText: true);
     _controller.isActive = true;
-    emitListened();
+    _emitListened(emit);
   }
 
   Future<void> _stop(
@@ -66,59 +67,59 @@ class MainScreenBloc extends Bloc<MainScreenEvent, MainScreenState> {
   ) async {
     await _speechToText.stop();
     _controller.isActive = false;
-    emitListened();
+    _emitListened(emit);
   }
 
-  bool checkAllTrue() {
-    return checkIsValid.contains(0) &&
-        checkIsValid.contains(1) &&
-        checkIsValid.contains(2) &&
-        checkIsValid.contains(3);
-  }
+  Future<void> _onSpeechResult(
+    _SpeechResult event,
+    Emitter<MainScreenState> emit,
+  ) async {
+    _lastWords = event.result.recognizedWords;
 
-  void getNewText({bool clearText = false}) {
-    if (clearText && !checkAllTrue()) {
-      return;
-    }
-    final int startTextIndex = Random().nextInt(4300) + 10;
-    allNouns = all
-        .take(4320)
-        .toList()
-        .getRange(startTextIndex, startTextIndex + 4)
-        .toList();
-    checkIsValid = <int>[];
-  }
-
-  void _listen(SpeechRecognitionResult result) {
-    _lastWords = result.recognizedWords;
-    emitListened();
-
-    for (int i = 0; i < allNouns.length; i++) {
-      if (_lastWords.toLowerCase().contains(allNouns[i].toLowerCase())) {
-        if (!checkIsValid.contains(i)) {
-          checkIsValid.add(i);
-        }
-      }
-      if (checkAllTrue()) {
-        // getNewText(clearText:true);
-        _restart();
-        break;
+    for (int i = 0; i < _currentNouns.length; i++) {
+      if (!_validatedIndices.contains(i) &&
+          _lastWords.toLowerCase().contains(_currentNouns[i].toLowerCase())) {
+        _validatedIndices.add(i);
       }
     }
-    emitListened();
+
+    if (_allWordsFound()) {
+      await _speechToText.stop();
+      _controller.isActive = false;
+      // Brief pause so user sees final success state, then new game loads
+      await Future<void>.delayed(const Duration(milliseconds: 800));
+      _refreshWordSet();
+    }
+
+    _emitListened(emit);
   }
 
-  Future<void> _restart() async {
-    await _speechToText.stop();
-    _controller.isActive = false;
+  void _onSpeechStatusChanged(
+    _SpeechStatusChanged event,
+    Emitter<MainScreenState> emit,
+  ) {
+    _emitListened(emit);
   }
 
-  void emitListened() {
+  bool _allWordsFound() => _validatedIndices.length == 4;
+
+  void _refreshWordSet({bool clearText = false}) {
+    // Only refresh if all words found (or it's a cold start)
+    if (clearText && !_allWordsFound()) return;
+
+    // nouns is a List<String> from english_words — safe to call sublist()
+    final int start = Random().nextInt(nouns.length - 4);
+    _currentNouns = nouns.sublist(start, start + 4);
+    _validatedIndices = <int>[];
+    _lastWords = '';
+  }
+
+  void _emitListened(Emitter<MainScreenState> emit) {
     emit(
       MainScreenState.listened(
         listenedValue: _lastWords,
-        word: allNouns,
-        correctIndex: checkIsValid,
+        word: _currentNouns,
+        correctIndex: List<int>.unmodifiable(_validatedIndices),
         riveAnimationController: _controller,
         isListening: _speechToText.isListening,
         speechEnabled: _speechEnabled,
@@ -130,8 +131,17 @@ class MainScreenBloc extends Bloc<MainScreenEvent, MainScreenState> {
     _Restart event,
     Emitter<MainScreenState> emit,
   ) async {
-    await _restart();
-    getNewText();
-    emitListened();
+    await _speechToText.stop();
+    _controller.isActive = false;
+    _refreshWordSet();
+    _emitListened(emit);
+  }
+
+  @override
+  Future<void> close() {
+    _speechToText.cancel();
+    _controller.dispose();
+    return super.close();
   }
 }
+

@@ -3,10 +3,10 @@ import 'package:pronunciation/utils/utils.dart';
 
 class TextWidget extends StatelessWidget {
   const TextWidget({
-    Key? key,
+    super.key,
     required this.text,
     this.color = whiteColor,
-  }) : super(key: key);
+  });
   final String text;
   final Color color;
   @override
