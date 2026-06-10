@@ -35,7 +35,7 @@ class MainScreenView extends StatelessWidget {
 class _ListenedBody extends StatelessWidget {
   const _ListenedBody({required this.state});
 
-  final _Listened state;
+  final Listened state;
 
   @override
   Widget build(BuildContext context) {

@@ -53,12 +53,17 @@ class MainScreenBloc extends Bloc<MainScreenEvent, MainScreenState> {
     Emitter<MainScreenState> emit,
   ) async {
     _refreshWordSet(clearText: true);
+    await _startListening();
+    _emitListened(emit);
+  }
+
+  Future<void> _startListening() async {
+    if (!_speechEnabled) return;
     await _speechToText.listen(
       onResult: (result) => add(MainScreenEvent.speechResult(result)),
       listenFor: const Duration(seconds: 40),
     );
     _controller.isActive = true;
-    _emitListened(emit);
   }
 
   Future<void> _stop(
@@ -86,9 +91,11 @@ class MainScreenBloc extends Bloc<MainScreenEvent, MainScreenState> {
     if (_allWordsFound()) {
       await _speechToText.stop();
       _controller.isActive = false;
+      _emitListened(emit);
       // Brief pause so user sees final success state, then new game loads
       await Future<void>.delayed(const Duration(milliseconds: 800));
       _refreshWordSet();
+      await _startListening();
     }
 
     _emitListened(emit);

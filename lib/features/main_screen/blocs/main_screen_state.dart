@@ -10,5 +10,5 @@ class MainScreenState with _$MainScreenState {
     required RiveAnimationController<dynamic> riveAnimationController,
     required bool isListening,
     required bool speechEnabled,
-  }) = _Listened;
+  }) = Listened;
 }
