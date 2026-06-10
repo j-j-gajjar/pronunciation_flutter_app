@@ -1,38 +1,69 @@
-name: Flutter Web
+name: Deploy Flutter Web to GitHub Pages
+
 on:
   push:
     branches:
       - main
+  # Allow manual trigger from the Actions tab
+  workflow_dispatch:
+
+# Sets permissions for GitHub Pages deployment
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Only allow one concurrent deployment
+concurrency:
+  group: "pages"
+  cancel-in-progress: true
+
 jobs:
   build:
-    name: Build Web
-    env:
-      my_secret: ${{secrets.commit_secret}}
+    name: Build Flutter Web
     runs-on: ubuntu-latest
+
     steps:
-      - uses: actions/checkout@v2
-      - uses: subosito/flutter-action@v1
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
         with:
-          channel: 'stable'
-      - run: flutter pub get
-      - run: flutter pub run build_runner build --delete-conflicting-outputs
-      - run: flutter pub run flutter_launcher_icons:main
-      - run: flutter pub run flutter_native_splash:create
-      - run: flutter build web
-      - run: |
-          cd build/web                                
-          perl -pi -e 's|<base href="/"/>|<base href="https://jaygajjar.ml/pronunciation_flutter_app/"/>|' index.html
-          perl -pi -e 's|href="|href="https://jaygajjar.ml/pronunciation_flutter_app/|' index.html
-          perl -pi -e 's|src="|src="https://jaygajjar.ml/pronunciation_flutter_app/|' index.html
-          perl -pi -e 's|, splash|, https://jaygajjar.ml/pronunciation_flutter_app/splash|' index.html
-          perl -pi -e 's|"splash/|"https://jaygajjar.ml/pronunciation_flutter_app/splash/|' index.html
-          git init
-          git config --global user.email "gajjarjay52@gmail.com"
-          git config --global user.name "j-j-gajjar"
-          git status
-          git remote -v
-          git config remote.origin.url "https://j-j-gajjar:${{secrets.commit_secret}}@github.com/j-j-gajjar/pronunciation_flutter_app.git"
-          git checkout -b gh-pages
-          git add --all
-          git commit -m "update"
-          git push origin gh-pages -f
+          flutter-version: "3.24.4"
+          channel: "stable"
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Generate Freezed & JSON code
+        run: dart run build_runner build --delete-conflicting-outputs
+
+      - name: Generate app icons
+        run: dart run flutter_launcher_icons
+
+      - name: Generate native splash
+        run: dart run flutter_native_splash:create
+
+      - name: Build Flutter Web
+        run: flutter build web --release --base-href "/pronunciation_flutter_app/"
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

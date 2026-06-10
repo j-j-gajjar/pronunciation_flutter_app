@@ -3,12 +3,12 @@ import 'package:pronunciation/ui/main_screen/main_screen.dart';
 
 class TwoWordsWidget extends StatelessWidget {
   const TwoWordsWidget({
-    Key? key,
+    super.key,
     required this.firstIsChecked,
     required this.secondIsChecked,
     required this.firstWord,
     required this.secondWord,
-  }) : super(key: key);
+  });
   final bool firstIsChecked;
   final bool secondIsChecked;
   final String firstWord;

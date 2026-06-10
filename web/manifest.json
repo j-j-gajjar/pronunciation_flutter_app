@@ -1,0 +1,35 @@
+{
+    "name": "Pronunciation App",
+    "short_name": "Pronunciation",
+    "description": "An educational word-pronunciation game. Say the displayed words aloud and watch the robot walk as you get them right!",
+    "start_url": "/pronunciation_flutter_app/",
+    "display": "standalone",
+    "background_color": "#1f1930",
+    "theme_color": "#1f1930",
+    "orientation": "portrait",
+    "prefer_related_applications": false,
+    "icons": [
+        {
+            "src": "icons/Icon-192.png",
+            "sizes": "192x192",
+            "type": "image/png"
+        },
+        {
+            "src": "icons/Icon-512.png",
+            "sizes": "512x512",
+            "type": "image/png"
+        },
+        {
+            "src": "icons/Icon-maskable-192.png",
+            "sizes": "192x192",
+            "type": "image/png",
+            "purpose": "maskable"
+        },
+        {
+            "src": "icons/Icon-maskable-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "maskable"
+        }
+    ]
+}
